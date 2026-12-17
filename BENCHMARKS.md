@@ -83,7 +83,7 @@ The bootstrap, metric, block-length, Diebold–Mariano and FDR kernels now run i
 **Reading these numbers honestly:**
 - The confusion-matrix metrics gain most. The native path keeps all 8 sufficient statistics interleaved (one cache line per block endpoint), where NumPy gathers from 8 separate arrays.
 - Diebold–Mariano and Politis–White are already dominated by BLAS dot products and pocketfft (the same FFT NumPy uses), so they're at parity. They matter for correctness, not speed.
-- **End-to-end `audit()` barely moves (1.1–1.3×).** With the bootstrap native, pandas sorting, the rolling/EWMA baselines and the leakage checks dominate. Moving those is Phases 2–3 of [docs/NATIVE_CORE_PLAN.md](docs/NATIVE_CORE_PLAN.md).
+- **End-to-end `audit()` barely moves (1.1–1.3×) in Phase 1 alone.** With the bootstrap native, pandas sorting, the rolling/EWMA baselines and the leakage checks dominate; Phases 2–3 below move those into C++ (see [docs/NATIVE_CORE.md](docs/NATIVE_CORE.md)).
 - Peak-memory figures in section 1 come from `tracemalloc`, which cannot see C++ allocations, so they are not reported for the native path.
 
 ### Phase 2: baselines, rank metrics, threshold search

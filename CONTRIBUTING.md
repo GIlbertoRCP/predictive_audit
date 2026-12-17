@@ -15,7 +15,7 @@ make check            # ruff + mypy + pytest coverage gate + native C++ unit tes
 
 ## Native engine and backends
 
-The engine is being moved into C++ (`native/`) in phases; see [docs/NATIVE_CORE_PLAN.md](docs/NATIVE_CORE_PLAN.md).
+The audit engine runs in C++20 (`native/`); see [docs/NATIVE_CORE.md](docs/NATIVE_CORE.md) for architecture and parity guarantees.
 The pure-Python code paths stay as the reference oracle, and `PREDICTIVE_AUDIT_BACKEND` picks one:
 
 ```bash

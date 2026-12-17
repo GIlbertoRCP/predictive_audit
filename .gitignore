@@ -1,4 +1,5 @@
 .venv/
+.claude/
 __pycache__/
 *.egg-info/
 .pytest_cache/
@@ -10,4 +11,6 @@ htmlcov/
 dist/
 .DS_Store
 cases/*/.cache/
+cases/*/*.csv
+!cases/04_sdn_tm_prediction/RESULTS_summary.csv
 build/

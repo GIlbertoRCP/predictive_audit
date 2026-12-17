@@ -2,15 +2,16 @@
 
 [![CI](https://github.com/GIlbertoRCP/predictive_audit/actions/workflows/ci.yml/badge.svg)](https://github.com/GIlbertoRCP/predictive_audit/actions/workflows/ci.yml)
 [![Python 3.10–3.13](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue.svg)](pyproject.toml)
-[![Coverage: 93.7%](https://img.shields.io/badge/coverage-93.7%25-brightgreen.svg)](pyproject.toml)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)](docs/NATIVE_CORE.md)
+[![Coverage: 94.6%](https://img.shields.io/badge/coverage-94.6%25-brightgreen.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Typed](https://img.shields.io/badge/typing-PEP%20561-informational.svg)](src/predictive_audit/py.typed)
 
 **Does your forecasting model actually beat "the next step looks like this one"?**
 
-`predictive-audit` is a fast, statistically rigorous validation engine and CI gate for time-series forecasting. It tests any forecasting result against causal baselines, panel-aware Circular Block Bootstrap CIs (with Politis–White adaptive block selection), Diebold–Mariano HAC tests, and automated temporal/feature/scaler leakage checks—and ships six end-to-end empirical audits across network traffic and cloud VM workloads.
+`predictive-audit` is a fast, statistically rigorous validation engine and CI gate for time-series forecasting—powered by a **C++20 native core** (`libpaudit`, exposed as both a Python/nanobind package and a zero-Python standalone CLI) and verified bit-for-bit against a pure-Python reference oracle. It tests any forecasting result against causal baselines, panel-aware Circular Block Bootstrap CIs (with Politis–White adaptive block selection), Diebold–Mariano HAC tests, and automated temporal/feature/scaler leakage checks—and ships six end-to-end empirical audits across network traffic and cloud VM workloads.
 
-**Read the findings:** [Empirical Write-up](docs/WRITEUP.md) · [Interactive Explorer](https://gilbertorcp.github.io/predictive_audit/) ([`site/`](site/)) · [Architecture & Design](docs/DESIGN.md) · [Benchmarks](BENCHMARKS.md)
+**Read more:** [Empirical Write-up](docs/WRITEUP.md) · [Interactive Explorer](https://gilbertorcp.github.io/predictive_audit/) ([`site/`](site/)) · [Architecture & Design](docs/DESIGN.md) · [Native C++20 Core](docs/NATIVE_CORE.md) · [Benchmarks](BENCHMARKS.md)
 
 ![predictive-audit empirical findings and Monte Carlo calibration](docs/assets/hero.svg)
 
@@ -52,16 +53,14 @@ flowchart LR
 | 05 | [Annongkhanh/Traffic-matrix-prediction](cases/05_sdn_tm_lstm_geant_zamren/) | MSE 0.026 (GÉANT), 0.041 (testbed) | **FAIL** | Reported error is higher than persistence on both datasets (~2.5× higher MSE on GÉANT: 0.0260 vs. 0.0102). |
 | 06 | [Azure VM CPU Utilization](cases/06_azure_vm_cpu/) (Microsoft Azure cloud trace) | LSTM / GRU / IndRNN (1.12–1.25% MAPE) | **FAIL** | Persistence alone hits R² 0.9978 & 1.11% MAPE (beating LSTM/IndRNN in scaled units); EWMA(3) beats IndRNN and causal Ridge AR(5) beats all 3 RNNs on raw RMSE & MAE. Also exposed `sqrt(MAE)` (130× underreport) and `np.corrcoef` bugs. |
 
-More candidates tracked in [cases/SHORTLIST.md](cases/SHORTLIST.md).
-
 ---
 
 ## Performance & Statistical Calibration
 
-Full tables and reproducible scripts are in [BENCHMARKS.md](BENCHMARKS.md):
+Full tables and reproducible scripts are in [BENCHMARKS.md](BENCHMARKS.md) and [docs/NATIVE_CORE.md](docs/NATIVE_CORE.md):
 
-- **Up to 100× faster bootstrap inference & 42% lower peak memory:** O(1)-per-block prefix-sum vectorization cuts 10k-row F1 audits from `2,676 ms → 26.7 ms` (**100.3×**) and 500k-row F1 audits from `7,789 ms → 281.2 ms` (**27.7×**, 1.78M rows/s, peak memory `106 → 61.9 MB`).
-- **1M-cell traffic-matrix panels in < 0.7 s:** Vectorized `wide_to_long` reshapes 500 × 2,000 panels in **20.6 ms** (**9.7×** faster), and time-aligned panel auditing finishes in **675 ms**.
+- **C++20 native core (bit-identical to NumPy):** Standalone CLI starts in **4.7 ms** (vs. 246 ms in Python) and runs a 10k-row audit in **7.3 ms** (**100×** faster than Python CLI). Inside Python, native dispatch accelerates 785-series panel audits **27×**, `batch_audit` **34×**, Ridge AR(5) **71×**, and ROC/PR bootstraps **130–170×** while cutting package import time from `0.70 s → 0.18 s`.
+- **Up to 100× faster Python reference & 42% lower peak memory:** O(1)-per-block prefix-sum vectorization cuts 10k-row F1 audits from `2,676 ms → 26.7 ms` (**100.3×**) and 500k-row F1 audits from `7,789 ms → 281.2 ms` (**27.7×**, 1.78M rows/s, peak memory `106 → 61.9 MB`).
 - **Verified Type I error control:** Monte Carlo calibration under $H_0$ shows i.i.d. bootstrapping suffers **47.5%–77.2%** false positives at $\phi \in [0.70, 0.95]$, while Politis–White adaptive Circular Block Bootstrapping (`--block auto`) scales block length automatically (`2 → 88`) and cuts false positives by **5.4×–6.2×**.
 
 ---
@@ -142,18 +141,20 @@ print(batch.tally, "FDR-significant:", batch.n_fdr_significant)
 ## Development & Explorer
 
 ```bash
-make test        # 52 unit, Hypothesis property, CLI & statistical tests
-make check       # ruff lint + mypy strict + pytest coverage (93.7%)
-make bench       # regenerate latency & Monte Carlo calibration benchmarks
-make site        # rebuild site/data/summary.json
+make test-both     # full suite on both the C++20 native engine and Python reference
+make native-test   # standalone CMake build + Catch2 C++ unit tests
+make golden-check  # verify standalone binary against golden CLI fixtures
+make check         # ruff lint + mypy strict + pytest coverage + native C++ tests
+make bench-native  # regenerate Python vs. native kernel & pipeline benchmarks
+make site          # rebuild site/data/summary.json
 python3 -m http.server 8791 --directory site
 ```
 
-To reproduce individual case studies:
+To reproduce individual case studies (all datasets/weights are fetched at pinned commits with SHA-256 verification into gitignored `.cache/`):
 
 ```bash
 uv run python cases/01_predictive_activation_lstm/run.py
-uv run --group cases python cases/02_xiaochus_pems/run.py   # fetches pinned third-party data/weights
+uv run --group cases python cases/02_xiaochus_pems/run.py
 ```
 
 ## Limitations

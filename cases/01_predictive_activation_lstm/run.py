@@ -23,8 +23,15 @@ from predictive_audit import audit, report
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from _export import write as export_json  # noqa: E402
+from _fetch import fetch  # noqa: E402
 
 HERE = Path(__file__).parent
+REPO = "GIlbertoRCP/Predictive_Activation"
+COMMIT = "869c1e773e0c2c2fdddd300016c80bcb872085e6"
+DATA = (
+    "data/telemetry_dataset.csv",
+    "704b1af204b8c7ad56628f749f4e7e8c1efe85054e08bdcd023de141a66b1172",
+)
 FEATURES = ["rx_mbps", "tx_mbps", "rx_loss", "tx_loss", "avg_queue_depth", "latency_ms"]
 GROUPS = ["switch_id", "port_no"]
 WINDOW = 5
@@ -32,7 +39,8 @@ SEED = 42
 
 
 def load() -> pd.DataFrame:
-    df = pd.read_csv(HERE / "telemetry.csv").sort_values(GROUPS + ["timestamp"]).reset_index(drop=True)
+    path = fetch(REPO, COMMIT, DATA[0], DATA[1], HERE / ".cache")
+    df = pd.read_csv(path).sort_values(GROUPS + ["timestamp"]).reset_index(drop=True)
     df["is_congested"] = (df["latency_ms"] > 100.0).astype(int)
     df["future_congestion"] = df.groupby(GROUPS)["is_congested"].shift(-1)
     # window features: value of each column at t, t-1, ..., t-4 (all observed at t)
@@ -46,7 +54,9 @@ def load() -> pd.DataFrame:
 def fit_predict(df: pd.DataFrame, split: pd.Series) -> pd.Series:
     cols = [c for c in df.columns if "_lag" in c]
     train = split == "train"
-    model = HistGradientBoostingClassifier(random_state=SEED).fit(df.loc[train, cols], df.loc[train, "future_congestion"])
+    model = HistGradientBoostingClassifier(random_state=SEED).fit(
+        df.loc[train, cols], df.loc[train, "future_congestion"]
+    )
     pred = pd.Series(np.nan, index=df.index)
     pred[~train] = model.predict_proba(df.loc[~train, cols])[:, 1]
     return pred

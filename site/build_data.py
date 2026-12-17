@@ -32,7 +32,9 @@ def markdown_tables(text: str) -> dict[str, dict[str, dict[str, float]]]:
             cells = [c.strip() for c in line.strip("|").split("|")]
             label = re.sub(r"\s+<-.*$", "", cells[0])
             try:
-                out.setdefault(heading, {})[label] = dict(zip(header, map(float, cells[1:])))
+                out.setdefault(heading, {})[label] = dict(
+                    zip(header, map(float, cells[1:]), strict=False)
+                )
             except ValueError:
                 header = None  # left the model table
         elif not line.startswith("|"):
@@ -40,8 +42,20 @@ def markdown_tables(text: str) -> dict[str, dict[str, dict[str, float]]]:
     return out
 
 
-def case03():
-    per_od = pd.read_csv(CASES / "03_thu_traffic_matrix" / "RESULTS_per_od.csv")
+def _existing_summary() -> dict:
+    path = ROOT / "site" / "data" / "summary.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def case03(existing: dict):
+    csv_path = CASES / "03_thu_traffic_matrix" / "RESULTS_per_od.csv"
+    if not csv_path.exists():
+        if "case03" in existing:
+            return existing["case03"]
+        raise FileNotFoundError(
+            f"{csv_path} not found; rerun cases/03_thu_traffic_matrix/run.py to regenerate it"
+        )
+    per_od = pd.read_csv(csv_path)
     lstm = per_od[per_od["model"] == "LSTM"]
     # OD pairs that are constant over the whole test period (persistence error exactly 0) have nothing
     # to forecast; the audit now reports these as INFO, so count them apart instead of as failures
@@ -61,14 +75,24 @@ def case03():
         "pooled_mae": pooled,
         "inactive_in_test": n_inactive,
         "tally": {n: g["status"].value_counts().to_dict() for n, g in lstm.groupby("network")},
-        "ratio_vs_persistence": {n: (g["mae"] / g["persistence_mae"]).tolist() for n, g in lstm.groupby("network")},
+        "ratio_vs_persistence": {
+            n: (g["mae"] / g["persistence_mae"]).tolist() for n, g in lstm.groupby("network")
+        },
     }
 
 
-def case04():
-    t = pd.read_csv(CASES / "04_sdn_tm_prediction" / "RESULTS_summary.csv")
+def case04(existing: dict):
+    csv_path = CASES / "04_sdn_tm_prediction" / "RESULTS_summary.csv"
+    if not csv_path.exists():
+        if "case04" in existing:
+            return existing["case04"]
+        raise FileNotFoundError(
+            f"{csv_path} not found; rerun cases/04_sdn_tm_prediction/run.py to regenerate it"
+        )
+    t = pd.read_csv(csv_path)
     b = t[t["model"] == "BiLSTM"]
-    return {"per_od": b[["od", "rmse", "best_baseline", "baseline_rmse", "status", "season"]].to_dict("records")}
+    cols = ["od", "rmse", "best_baseline", "baseline_rmse", "status", "season"]
+    return {"per_od": b[cols].to_dict("records")}
 
 
 def case05():
@@ -89,7 +113,8 @@ def calibration():
 
 
 if __name__ == "__main__":
-    payload = {"case03": case03(), "case04": case04(), "case05": case05()}
+    existing = _existing_summary()
+    payload = {"case03": case03(existing), "case04": case04(existing), "case05": case05()}
     cal = calibration()
     if cal is not None:
         payload["calibration"] = cal

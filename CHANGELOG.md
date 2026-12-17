@@ -5,7 +5,7 @@ All notable changes to **predictive-audit** are documented here.
 ## [Unreleased]
 
 ### Added
-- **Native C++20 engine scaffold** (`native/`, Phase 0 of [docs/NATIVE_CORE_PLAN.md](docs/NATIVE_CORE_PLAN.md)): `libpaudit` static library, standalone `predictive-audit` executable (`--version` / `--build-info` for now), Catch2 unit tests, strict warnings, opt-in ASan/UBSan.
+- **Native C++20 engine scaffold** (`native/`, Phase 0 of [docs/NATIVE_CORE.md](docs/NATIVE_CORE.md)): `libpaudit` static library, standalone `predictive-audit` executable (`--version` / `--build-info` for now), Catch2 unit tests, strict warnings, opt-in ASan/UBSan.
 - **`predictive_audit._native`** nanobind extension and **`PREDICTIVE_AUDIT_BACKEND=auto|native|python`** backend switch; `predictive_audit.backend()` reports the active one. The pure-Python implementation is kept as the reference oracle.
 - CI: native build + tests on Linux/macOS/Windows, sanitizer job, clang-format check, and the full pytest suite on both backends.
 
